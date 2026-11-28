@@ -25,7 +25,11 @@ import { rateLimit, requireAuth, type AuthRequest } from '../../middleware/auth.
 import { calculateTaxMinor, type CurrencyCode } from '../../shared/money.ts';
 import { recordAuditLog } from '../audit.ts';
 import { dispatchNotification } from '../email.ts';
-import { initiateFlutterwavePayment, verifyAndSettlePayment } from '../flutterwave.ts';
+import {
+  initiateFlutterwavePayment,
+  resolvePublicOrigin,
+  verifyAndSettlePayment,
+} from '../flutterwave.ts';
 import { generateDocumentPdfBuffer, type DocumentThemeKey } from '../pdf.ts';
 
 export const customerRouter = Router();
@@ -549,7 +553,7 @@ customerRouter.post(
         return res.status(404).json({ error: 'Invoice not found for your account' });
       }
 
-      const origin = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+      const origin = resolvePublicOrigin(req);
       const result = await initiateFlutterwavePayment({
         invoiceId: inv.id,
         userId: req.dbUser!.id,

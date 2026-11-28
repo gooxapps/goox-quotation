@@ -32,7 +32,12 @@ import { ensureSeeded } from '../../db/seed.ts';
 import { optionalAuth, rateLimit, type AuthRequest } from '../../middleware/auth.ts';
 import { recordAuditLog } from '../audit.ts';
 import { dispatchNotification, isSmtpConfigured } from '../email.ts';
-import { getFlutterwaveRuntimeConfig, initiateFlutterwavePayment, verifyAndSettlePayment } from '../flutterwave.ts';
+import {
+  getFlutterwaveRuntimeConfig,
+  initiateFlutterwavePayment,
+  resolvePublicOrigin,
+  verifyAndSettlePayment,
+} from '../flutterwave.ts';
 import { generateDocumentPdfBuffer } from '../pdf.ts';
 import { calculateQuotationFromCatalogue } from '../pricing.ts';
 
@@ -186,6 +191,9 @@ publicRouter.get('/bootstrap', async (_req, res) => {
       capabilities: {
         flutterwave: {
           liveConfigured: fwConfig.hasSecretKey,
+          publicKeyConfigured: fwConfig.hasPublicKey,
+          encryptionKeyConfigured: fwConfig.hasEncryptionKey,
+          webhookConfigured: fwConfig.hasWebhookHash,
           bankTransferEnabled: fwConfig.bankTransferEnabled,
           enabledCurrencies: fwConfig.enabledCurrencies,
         },
@@ -866,7 +874,7 @@ publicRouter.post(
       }
 
       const custSnap = (inv.customerSnapshot || {}) as Record<string, string>;
-      const origin = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+      const origin = resolvePublicOrigin(req);
       const tokenParam = parsed.data.token ? `&token=${encodeURIComponent(parsed.data.token)}` : '';
 
       const result = await initiateFlutterwavePayment({

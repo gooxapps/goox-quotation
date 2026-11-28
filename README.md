@@ -22,19 +22,32 @@ Production-ready web application for configuring GooxApps services and packages,
 ## Setup & Configuration
 
 ### Environment Variables
-Configure secrets in your deployment environment (see `.env.example`):
+Configure secrets in your deployment environment (Vercel Environment Variables or AI Studio Secrets — see `.env.example`):
 
-- Cloud SQL runtime variables (`SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`, `SQL_ADMIN_USER`, `SQL_ADMIN_PASSWORD`) are injected by Cloud SQL provisioning.
-- `FLUTTERWAVE_SECRET_KEY` & `FLUTTERWAVE_PUBLIC_KEY`: Required for Flutterwave checkout and server-side transaction verification.
-- `FLUTTERWAVE_WEBHOOK_HASH`: Secret hash configured in your Flutterwave webhook settings (`POST /api/webhooks/flutterwave`).
-- `FLUTTERWAVE_BANK_TRANSFER_ENABLED`: `"true"` or `"false"` depending on whether NGN local bank transfer is active on your merchant account.
-- `INITIAL_ADMIN_EMAIL`: Optional email automatically granted `super_admin` on sign-in. Alternatively, the first signed-in Google user can claim initial Super Administrator access at `/admin` when no `super_admin` exists yet.
+- **Database**: Set `DATABASE_URL` (for Vercel Postgres, Neon, Supabase, or Cloud SQL URL) with automatic SSL, or use `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME` (auto-injected in AI Studio Cloud SQL).
+- **Flutterwave V3**:
+  - `FLUTTERWAVE_SECRET_KEY` (required for `/v3/payments` checkout and `/v3/transactions/:id/verify` server-side verification)
+  - `FLUTTERWAVE_PUBLIC_KEY` and `FLUTTERWAVE_ENCRYPTION_KEY`
+  - `FLUTTERWAVE_WEBHOOK_HASH`: Secret hash matching the **Secret Hash** set in your Flutterwave Dashboard -> Settings -> Webhooks. Point your Flutterwave webhook URL to `https://<your-domain>/api/webhooks/flutterwave`.
+  - `FLUTTERWAVE_BANK_TRANSFER_ENABLED`: `"true"` or `"false"` depending on whether NGN local bank transfer is active on your merchant account.
+- **Auth & Admin**:
+  - `INITIAL_ADMIN_EMAIL`: Optional email automatically granted `super_admin` on sign-in. Alternatively, the first signed-in Google user can claim initial Super Administrator access at `/admin` when no `super_admin` exists yet.
+  - `FIREBASE_SERVICE_ACCOUNT_JSON` (optional on Vercel if using custom Firebase Admin privileges).
+
+### Deploying on Vercel
+
+1. Connect this repository in Vercel (`vercel.json` is preconfigured for Vite static output `dist/` + Express serverless catch-all `api/[...slug].ts` + PDFKit font bundling).
+2. Add the environment variables listed above (`DATABASE_URL`, `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_PUBLIC_KEY`, `FLUTTERWAVE_ENCRYPTION_KEY`, `FLUTTERWAVE_WEBHOOK_HASH`, `APP_URL=https://<your-vercel-domain>`).
+3. Push the PostgreSQL schema once against your production database: `npm run db:push`.
+4. Add your Vercel domain to **Firebase Authentication -> Settings -> Authorized domains** so Google Sign-In works on `/admin`.
+5. Set your Flutterwave Webhook URL to `https://<your-vercel-domain>/api/webhooks/flutterwave` with your `FLUTTERWAVE_WEBHOOK_HASH`.
 
 ### Commands
 
 ```bash
 npm run lint     # TypeScript type-check (tsc --noEmit)
 npm run build    # Production Vite frontend build
+npm run db:push  # Push Drizzle schema to PostgreSQL
 npm run dev      # Development server on port 3000
 npm run start    # Production server on port 3000
 ```

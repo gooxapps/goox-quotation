@@ -18,9 +18,36 @@ import { dispatchNotification } from './email.ts';
 export interface FlutterwaveConfigStatus {
   hasSecretKey: boolean;
   hasPublicKey: boolean;
+  hasEncryptionKey: boolean;
   hasWebhookHash: boolean;
   bankTransferEnabled: boolean;
   enabledCurrencies: string[];
+}
+
+export function resolvePublicOrigin(req: {
+  protocol?: string;
+  get?: (name: string) => string | undefined;
+  headers?: Record<string, string | string[] | undefined>;
+}): string {
+  const envUrl = process.env.APP_URL?.trim();
+  if (envUrl && /^https?:\/\//i.test(envUrl)) {
+    return envUrl.replace(/\/+$/, '');
+  }
+  const forwardedHostRaw = req.headers?.['x-forwarded-host'];
+  const forwardedHost = Array.isArray(forwardedHostRaw) ? forwardedHostRaw[0] : forwardedHostRaw;
+  const host = (forwardedHost || req.get?.('host') || '').trim();
+  const forwardedProtoRaw = req.headers?.['x-forwarded-proto'];
+  const forwardedProto = Array.isArray(forwardedProtoRaw) ? forwardedProtoRaw[0] : forwardedProtoRaw;
+  const proto = (forwardedProto || req.protocol || 'https').split(',')[0].trim();
+
+  if (host) {
+    return `${proto}://${host}`;
+  }
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  if (vercelHost) {
+    return `https://${vercelHost.replace(/^https?:\/\//i, '')}`;
+  }
+  return 'http://localhost:3000';
 }
 
 export function getFlutterwaveRuntimeConfig(settings?: {
@@ -29,6 +56,7 @@ export function getFlutterwaveRuntimeConfig(settings?: {
 }): FlutterwaveConfigStatus {
   const hasSecretKey = Boolean(process.env.FLUTTERWAVE_SECRET_KEY?.trim());
   const hasPublicKey = Boolean(process.env.FLUTTERWAVE_PUBLIC_KEY?.trim());
+  const hasEncryptionKey = Boolean(process.env.FLUTTERWAVE_ENCRYPTION_KEY?.trim());
   const hasWebhookHash = Boolean(process.env.FLUTTERWAVE_WEBHOOK_HASH?.trim());
   const bankTransferEnabled =
     (settings?.flutterwaveBankTransferEnabled ?? true) &&
@@ -37,6 +65,7 @@ export function getFlutterwaveRuntimeConfig(settings?: {
   return {
     hasSecretKey,
     hasPublicKey,
+    hasEncryptionKey,
     hasWebhookHash,
     bankTransferEnabled,
     enabledCurrencies: settings?.flutterwaveEnabledCurrencies ?? ['NGN', 'USD'],
@@ -455,15 +484,23 @@ export async function verifyAndSettlePayment(opts: {
   };
 }
 
+function safeSignatureEquals(received: string | undefined, expected: string): boolean {
+  if (!received) return false;
+  const a = Buffer.from(received.trim(), 'utf8');
+  const b = Buffer.from(expected.trim(), 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export async function processFlutterwaveWebhook(opts: {
   signatureHeader: string | undefined;
   payload: Record<string, unknown>;
 }) {
-  const configuredHash = process.env.FLUTTERWAVE_WEBHOOK_HASH;
+  const configuredHash = process.env.FLUTTERWAVE_WEBHOOK_HASH?.trim();
   if (!configuredHash) {
     throw new Error('FLUTTERWAVE_WEBHOOK_HASH is not configured.');
   }
-  const signatureValid = Boolean(opts.signatureHeader && opts.signatureHeader === configuredHash);
+  const signatureValid = safeSignatureEquals(opts.signatureHeader, configuredHash);
 
   if (!signatureValid) {
     throw new Error('Invalid Flutterwave webhook signature.');
@@ -471,8 +508,14 @@ export async function processFlutterwaveWebhook(opts: {
 
   const data = (opts.payload.data || {}) as Record<string, unknown>;
   const eventType = String(opts.payload.event || 'charge.completed');
-  const txRef = typeof data.tx_ref === 'string' ? data.tx_ref : null;
-  const eventId = String(opts.payload.id || `${eventType}:${txRef || 'unknown'}:${data.id || 'none'}`);
+  const txRef =
+    typeof data.tx_ref === 'string'
+      ? data.tx_ref
+      : typeof data.txRef === 'string'
+        ? data.txRef
+        : null;
+  const statusStr = String(data.status || '').toLowerCase();
+  const eventId = String(opts.payload.id || `${eventType}:${txRef || 'unknown'}:${data.id || statusStr || 'none'}`);
 
   const inserted = await db
     .insert(paymentWebhookEvents)
@@ -490,12 +533,26 @@ export async function processFlutterwaveWebhook(opts: {
     return { duplicate: true, eventId };
   }
 
-  if (eventType === 'charge.completed' && txRef && data.status === 'successful') {
-    await verifyAndSettlePayment({
-      txRef,
-      transactionId: data.id ? String(data.id) : undefined,
-      actorEmail: 'flutterwave-webhook',
-    });
+  if (eventType === 'charge.completed' && txRef) {
+    if (statusStr === 'successful' || statusStr === 'failed') {
+      await verifyAndSettlePayment({
+        txRef,
+        transactionId: data.id ? String(data.id) : undefined,
+        actorEmail: 'flutterwave-webhook',
+      });
+    }
+  } else if ((eventType === 'refund.completed' || eventType === 'charge.refunded') && txRef) {
+    const [pay] = await db.select().from(payments).where(eq(payments.txRef, txRef)).limit(1);
+    if (pay && pay.status === 'successful') {
+      await db
+        .update(payments)
+        .set({ status: 'refunded', providerStatus: 'refunded', updatedAt: new Date() })
+        .where(eq(payments.id, pay.id));
+      await db
+        .update(invoices)
+        .set({ status: 'refunded', updatedAt: new Date() })
+        .where(eq(invoices.id, pay.invoiceId));
+    }
   }
 
   return { duplicate: false, eventId };

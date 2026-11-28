@@ -106,6 +106,8 @@ adminRouter.get('/overview', async (_req: AuthRequest, res) => {
       checklist: {
         companyConfigured: Boolean(settings && !settings.isDemoCompanyPlaceholder),
         flutterwaveLiveConfigured: fwConfig.hasSecretKey,
+        flutterwavePublicKeyConfigured: fwConfig.hasPublicKey,
+        flutterwaveEncryptionKeyConfigured: fwConfig.hasEncryptionKey,
         flutterwaveWebhookConfigured: fwConfig.hasWebhookHash,
         bankTransferEnabled: fwConfig.bankTransferEnabled,
         smtpConfigured: isSmtpConfigured(),

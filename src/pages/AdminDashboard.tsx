@@ -1732,6 +1732,75 @@ export function AdminDashboard({ bootstrap, onBootstrapRefresh, onNavigate }: Pr
                 </button>
               </form>
 
+              {/* Flutterwave Webhook & Environment Readiness */}
+              <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                <div>
+                  <h2 className="font-display text-base font-bold text-slate-900">
+                    Flutterwave V3 &amp; Webhook Configuration
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Set API keys exclusively as server environment variables (Vercel Environment Variables or AI Studio Secrets) and paste this webhook endpoint into your Flutterwave Dashboard.
+                  </p>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="font-semibold text-slate-700 mb-0.5">Webhook URL</div>
+                    <div className="font-mono text-slate-900 break-all">
+                      {`${window.location.origin}/api/webhooks/flutterwave`}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyLink(
+                        'fw-webhook-url',
+                        `${window.location.origin}/api/webhooks/flutterwave`,
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {copiedKey === 'fw-webhook-url' ? 'Copied' : 'Copy Webhook URL'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  {[
+                    {
+                      env: 'FLUTTERWAVE_SECRET_KEY',
+                      ok: Boolean(bootstrap?.capabilities.flutterwave.liveConfigured),
+                    },
+                    {
+                      env: 'FLUTTERWAVE_PUBLIC_KEY',
+                      ok: Boolean(bootstrap?.capabilities.flutterwave.publicKeyConfigured),
+                    },
+                    {
+                      env: 'FLUTTERWAVE_ENCRYPTION_KEY',
+                      ok: Boolean(bootstrap?.capabilities.flutterwave.encryptionKeyConfigured),
+                    },
+                    {
+                      env: 'FLUTTERWAVE_WEBHOOK_HASH',
+                      ok: Boolean(bootstrap?.capabilities.flutterwave.webhookConfigured),
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.env}
+                      className={`p-3 rounded-lg border ${
+                        item.ok
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-amber-50 border-amber-200 text-amber-900'
+                      }`}
+                    >
+                      <div className="font-mono font-semibold truncate">{item.env}</div>
+                      <div className="mt-1 font-medium">
+                        {item.ok ? 'Configured' : 'Set in Environment Secrets'}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               {/* Tax Rules */}
               <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                 <h2 className="font-display text-base font-bold text-slate-900">Tax Configuration</h2>

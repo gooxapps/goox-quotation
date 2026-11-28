@@ -218,6 +218,9 @@ export interface BootstrapData {
   capabilities: {
     flutterwave: {
       liveConfigured: boolean;
+      publicKeyConfigured?: boolean;
+      encryptionKeyConfigured?: boolean;
+      webhookConfigured?: boolean;
       bankTransferEnabled: boolean;
       enabledCurrencies: string[];
     };
