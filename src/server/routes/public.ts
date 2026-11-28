@@ -202,6 +202,14 @@ publicRouter.get('/bootstrap', async (_req, res) => {
     });
   } catch (err) {
     console.error('Bootstrap error:', err);
+    const pgCode = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    const hasDbEnv = Boolean(process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim() || process.env.SQL_HOST?.trim());
+    if (!hasDbEnv) {
+      return res.status(500).json({ error: 'Database connection is not configured. Set DATABASE_URL in environment variables.' });
+    }
+    if (pgCode === '42P01') {
+      return res.status(500).json({ error: 'Database schema is not initialized yet. Run "npm run db:push" against your DATABASE_URL.' });
+    }
     res.status(500).json({ error: 'Failed to load GooxApps service catalogue' });
   }
 });

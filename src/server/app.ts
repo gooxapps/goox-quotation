@@ -46,5 +46,9 @@ export function createApiApp() {
   app.use('/api', customerRouter);
   app.use('/api/admin', adminRouter);
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API route not found' });
+  });
+
   return app;
 }

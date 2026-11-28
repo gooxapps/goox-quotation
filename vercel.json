@@ -4,12 +4,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/[...slug].ts": {
+    "api/index.ts": {
       "includeFiles": "node_modules/pdfkit/js/data/**",
       "maxDuration": 30
     }
   },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?__vercel_path=$1"
+    },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
