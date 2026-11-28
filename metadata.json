@@ -1,0 +1,6 @@
+{
+  "name": "Vektoris Digital",
+  "description": "Digital services quotation, invoicing, Flutterwave payment, PDF generation, and recurring renewal platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
